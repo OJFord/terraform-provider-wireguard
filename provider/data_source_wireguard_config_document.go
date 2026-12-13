@@ -104,6 +104,26 @@ func dataSourceWireguardConfigDocument() *schema.Resource {
 				},
 			},
 
+			"excluded_applications": {
+				Description:   "Fully-qualified Android package names (e.g. `com.example.app`, not the app's display name) of applications to exclude from the tunnel. Conflicts with `included_applications`. (WireGuard Android app only; other clients, including `wg-quick`, reject configs containing this.)",
+				Type:          schema.TypeList,
+				Optional:      true,
+				ConflictsWith: []string{"included_applications"},
+				Elem: &schema.Schema{
+					Type: schema.TypeString,
+				},
+			},
+
+			"included_applications": {
+				Description:   "Fully-qualified Android package names (e.g. `com.example.app`, not the app's display name) of the only applications to route through the tunnel. Conflicts with `excluded_applications`. (WireGuard Android app only; other clients, including `wg-quick`, reject configs containing this.)",
+				Type:          schema.TypeList,
+				Optional:      true,
+				ConflictsWith: []string{"excluded_applications"},
+				Elem: &schema.Schema{
+					Type: schema.TypeString,
+				},
+			},
+
 			"peer": {
 				Type:     schema.TypeList,
 				Optional: true,
@@ -197,6 +217,14 @@ PreDown = {{ . }}
 PostDown = {{ . }}
 {{- end }}
 
+{{- if .ExcludedApplications }}
+ExcludedApplications = {{ range $i, $a := .ExcludedApplications }}{{ if $i }}, {{ end }}{{ $a }}{{ end }}
+{{- end }}
+
+{{- if .IncludedApplications }}
+IncludedApplications = {{ range $i, $a := .IncludedApplications }}{{ if $i }}, {{ end }}{{ $a }}{{ end }}
+{{- end }}
+
 {{- range .Peers }}
 
 [Peer]
@@ -248,11 +276,17 @@ type WgQuickConfig struct {
 	PostDown     []string
 }
 
+type WgAndroidConfig struct {
+	ExcludedApplications []string
+	IncludedApplications []string
+}
+
 type WgConfig struct {
 	PrivateKey   *string
 	ListenPort   *int
 	FirewallMark *string
 	WgQuickConfig
+	WgAndroidConfig
 	Peers []WgPeerConfig
 }
 
@@ -333,6 +367,20 @@ func dataSourceWireguardConfigDocumentRead(d *schema.ResourceData, m interface{}
 		cfg.PostDown = make([]string, len(vals))
 		for i, v := range vals {
 			cfg.PostDown[i] = v.(string)
+		}
+	}
+
+	if vals := d.Get("excluded_applications").([]interface{}); len(vals) > 0 {
+		cfg.ExcludedApplications = make([]string, len(vals))
+		for i, v := range vals {
+			cfg.ExcludedApplications[i] = v.(string)
+		}
+	}
+
+	if vals := d.Get("included_applications").([]interface{}); len(vals) > 0 {
+		cfg.IncludedApplications = make([]string, len(vals))
+		for i, v := range vals {
+			cfg.IncludedApplications[i] = v.(string)
 		}
 	}
 

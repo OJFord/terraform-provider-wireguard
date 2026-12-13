@@ -31,3 +31,23 @@ output "peer1" {
   value     = data.wireguard_config_document.peer1.conf
   sensitive = true
 }
+
+data "wireguard_config_document" "android" {
+  private_key = wireguard_asymmetric_key.peer3.private_key
+  excluded_applications = [
+    "com.google.android.projection.gearhead",
+  ]
+
+  peer {
+    public_key = wireguard_asymmetric_key.peer1.public_key
+    endpoint   = "example.com:1234"
+    allowed_ips = [
+      "0.0.0.0/0",
+    ]
+  }
+}
+
+output "android" {
+  value     = data.wireguard_config_document.android.conf
+  sensitive = true
+}
